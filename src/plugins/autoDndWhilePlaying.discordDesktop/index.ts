@@ -14,6 +14,7 @@ interface Game {
     id?: string;
     name: string;
     exePath: string;
+    hidden?: boolean;
 }
 
 const StatusSettings = getUserSettingLazy<string>("status", "status")!;
@@ -45,7 +46,7 @@ async function handleRunningGamesChange(games: Game[]) {
 
     if (hasMatchingGame) {
         if (status !== settings.store.statusToSet && status !== "invisible") {
-            savedStatus = status;
+            savedStatus ??= status;
             await setStatus(settings.store.statusToSet);
         }
     } else if (savedStatus) {
@@ -77,7 +78,7 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
         return () => RunningGameStore.removeChangeListener(updateGames);
     }, []);
 
-    const selectedGames = settings.store.whitelistedGames as string[];
+    const { whitelistedGames: selectedGames } = settings.use(["whitelistedGames"]);
 
     function toggleGame(game: Game, checked: boolean) {
         const gameKey = getGameKey(game);
@@ -86,7 +87,6 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
             : selectedGames.filter(key => key !== gameKey);
 
         setValue(nextGames);
-        void handleRunningGamesChange(RunningGameStore.getRunningGames());
     }
 
     const sortedGames = [...games]
@@ -124,10 +124,15 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
     );
 }
 
+function recheckRunningGames() {
+    void handleRunningGamesChange(RunningGameStore.getRunningGames());
+}
+
 const settings = definePluginSettings({
     statusToSet: {
         type: OptionType.SELECT,
         description: "Status to set while playing a game",
+        onChange: recheckRunningGames,
         options: [
             {
                 label: "Online",
@@ -151,12 +156,14 @@ const settings = definePluginSettings({
     useWhitelist: {
         type: OptionType.BOOLEAN,
         description: "Only change your status when a selected game is running",
-        default: false
+        default: false,
+        onChange: recheckRunningGames
     },
     whitelistedGames: {
         type: OptionType.COMPONENT,
         default: [] as string[],
         component: props => <WhitelistedGamesComponent setValue={props.setValue} />,
+        onChange: recheckRunningGames,
         hidden: () => !settings.store.useWhitelist
     }
 });
