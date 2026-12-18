@@ -132,7 +132,7 @@ function GameListComponent({ setValue, listKey, title }: {
                 </Paragraph>
                 <Flex flexDirection="row" gap="8px">
                     <Button size="small" variant="secondary" disabled={filteredGames.length === 0} onClick={selectVisibleGames}>
-                        Select visible
+                        Select all
                     </Button>
                     <Button size="small" variant="secondary" disabled={selectedCount === 0} onClick={() => setValue([])}>
                         Clear
