@@ -8,7 +8,7 @@ import { definePluginSettings } from "@api/Settings";
 import { getUserSettingLazy } from "@api/UserSettings";
 import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
-import { RunningGameStore, UserSettingsProtoStore, useEffect, useState } from "@webpack/common";
+import { RunningGameStore, useEffect, UserSettingsProtoStore, useState } from "@webpack/common";
 
 interface Game {
     id?: string;
