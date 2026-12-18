@@ -213,8 +213,8 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
                                     {game.name}
                                 </span>
                                 <Checkbox
-                                    checked={checked}
-                                    onChange={(value: boolean) => toggleGame(game, value)}
+                                    value={checked}
+                                    onChange={(_, value: boolean) => toggleGame(game, value)}
                                 />
                             </label>
                         );
