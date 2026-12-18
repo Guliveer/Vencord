@@ -115,7 +115,7 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
             <Flex flexDirection="column" gap="4px">
                 <Heading tag="h4">Choose games</Heading>
                 <Paragraph>
-                    This list comes from Discord's detected games in User Settings > Registered Games.
+                    This list comes from Discord's detected games in User Settings &gt; Registered Games.
                 </Paragraph>
             </Flex>
 
