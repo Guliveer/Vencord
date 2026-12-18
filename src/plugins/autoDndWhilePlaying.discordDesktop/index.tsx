@@ -6,9 +6,14 @@
 
 import { definePluginSettings } from "@api/Settings";
 import { getUserSettingLazy } from "@api/UserSettings";
+import { Button } from "@components/Button";
+import { Flex } from "@components/Flex";
+import { Heading } from "@components/Heading";
+import { Margins } from "@components/margins";
+import { Paragraph } from "@components/Paragraph";
 import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
-import { RunningGameStore, useEffect, UserSettingsProtoStore, useState } from "@webpack/common";
+import { Checkbox, RunningGameStore, TextInput, useEffect, UserSettingsProtoStore, useState } from "@webpack/common";
 
 interface Game {
     id?: string;
@@ -69,6 +74,7 @@ function handleUserSettingsChange() {
 
 function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) => void; }) {
     const [games, setGames] = useState<Game[]>(() => RunningGameStore.getGamesSeen());
+    const [search, setSearch] = useState("");
 
     useEffect(() => {
         const updateGames = () => setGames(RunningGameStore.getGamesSeen());
@@ -83,7 +89,7 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
     function toggleGame(game: Game, checked: boolean) {
         const gameKey = getGameKey(game);
         const nextGames = checked
-            ? [...selectedGames, gameKey]
+            ? [...selectedGames.filter(key => key !== gameKey), gameKey]
             : selectedGames.filter(key => key !== gameKey);
 
         setValue(nextGames);
@@ -93,34 +99,129 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
         .filter(game => !game.hidden)
         .sort((a, b) => a.name.localeCompare(b.name));
 
+    const filteredGames = sortedGames.filter(game =>
+        game.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+    );
+
+    function selectVisibleGames() {
+        const visibleKeys = new Set(filteredGames.map(getGameKey));
+        setValue([...new Set([...selectedGames, ...visibleKeys])]);
+    }
+
+    const selectedCount = selectedGames.length;
+
     return (
-        <section>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>Whitelisted games</div>
-            <div style={{ color: "var(--text-muted)", marginBottom: 8 }}>
-                Select the registered games that should trigger the status change.
-            </div>
+        <Flex flexDirection="column" className={Margins.top8} gap="12px">
+            <Flex flexDirection="column" gap="4px">
+                <Heading tag="h4">Choose games</Heading>
+                <Paragraph>
+                    This list comes from Discord's detected games in User Settings → Registered Games.
+                    AutoDND does not scan your computer or add games here. To make a game appear,
+                    add it in Discord's Registered Games settings or let Discord detect it first.
+                </Paragraph>
+            </Flex>
+
+            <Flex flexDirection="row" alignItems="center" justifyContent="space-between">
+                <Paragraph>
+                    <strong>{selectedCount}</strong> selected
+                    {sortedGames.length > 0 && ` · ${sortedGames.length} available`}
+                </Paragraph>
+                <Flex flexDirection="row" gap="8px">
+                    <Button size="small" variant="secondary" disabled={filteredGames.length === 0} onClick={selectVisibleGames}>
+                        Select visible
+                    </Button>
+                    <Button size="small" variant="secondary" disabled={selectedCount === 0} onClick={() => setValue([])}>
+                        Clear
+                    </Button>
+                </Flex>
+            </Flex>
+
+            {sortedGames.length > 0 && (
+                <TextInput
+                    value={search}
+                    onChange={setSearch}
+                    placeholder="Search registered games..."
+                    autoFocus={false}
+                />
+            )}
+
             {sortedGames.length === 0 ? (
-                <div style={{ color: "var(--text-muted)" }}>
-                    No registered games found. Add games in Discord's Registered Games settings first.
+                <div
+                    style={{
+                        padding: "16px",
+                        borderRadius: "8px",
+                        background: "var(--background-secondary)",
+                        textAlign: "center"
+                    }}
+                >
+                    <Heading tag="h5">No games found</Heading>
+                    <Paragraph>
+                        Open Discord's User Settings → Registered Games and add a game or launch one
+                        so Discord can detect it. It will appear here once Discord knows about it.
+                    </Paragraph>
                 </div>
+            ) : filteredGames.length === 0 ? (
+                <Paragraph>No games match "{search}". Try a different search.</Paragraph>
             ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 240, overflowY: "auto" }}>
-                    {sortedGames.map(game => {
+                <div
+                    style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        maxHeight: "280px",
+                        overflowY: "auto",
+                        borderRadius: "8px",
+                        background: "var(--background-secondary)"
+                    }}
+                >
+                    {filteredGames.map((game, index) => {
                         const gameKey = getGameKey(game);
+                        const checked = selectedGames.includes(gameKey);
+
                         return (
-                            <label key={gameKey} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-                                <input
-                                    type="checkbox"
-                                    checked={selectedGames.includes(gameKey)}
-                                    onChange={event => toggleGame(game, event.currentTarget.checked)}
+                            <label
+                                key={gameKey}
+                                style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "12px",
+                                    minHeight: "48px",
+                                    padding: "0 12px",
+                                    cursor: "pointer",
+                                    borderBottom: index === filteredGames.length - 1 ? "none" : "1px solid var(--background-modifier-accent)"
+                                }}
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        width: "32px",
+                                        height: "32px",
+                                        flexShrink: 0,
+                                        borderRadius: "8px",
+                                        color: "var(--interactive-icon-default)",
+                                        background: "var(--background-tertiary)"
+                                    }}
+                                >
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                        <path d="M7 8h10a4 4 0 0 1 3.8 2.8l1 3.5a2.5 2.5 0 0 1-4.2 2.5l-2.1-2H8.5l-2.1 2a2.5 2.5 0 0 1-4.2-2.5l1-3.5A4 4 0 0 1 7 8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                                        <path d="M7 10.5v3M5.5 12h3M16.5 11.5h.01M18.5 13.5h.01" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                                    </svg>
+                                </span>
+                                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                    {game.name}
+                                </span>
+                                <Checkbox
+                                    checked={checked}
+                                    onChange={(value: boolean) => toggleGame(game, value)}
                                 />
-                                <span>{game.name}</span>
                             </label>
                         );
                     })}
                 </div>
             )}
-        </section>
+        </Flex>
     );
 }
 
