@@ -31,10 +31,9 @@ function getGameKey(game: Game) {
     return game.id ?? game.exePath;
 }
 
-function isWhitelistedGameRunning(games: Game[]) {
-    const whitelistedGames = settings.store.whitelistedGames as string[];
+function isGameInList(games: Game[], selectedGames: string[]) {
     return games.some(game =>
-        whitelistedGames.includes(game.id ?? "") || whitelistedGames.includes(game.exePath)
+        selectedGames.includes(game.id ?? "") || selectedGames.includes(game.exePath)
     );
 }
 
@@ -45,9 +44,11 @@ async function setStatus(status: string) {
 
 async function handleRunningGamesChange(games: Game[]) {
     const status = StatusSettings.getSetting();
-    const hasMatchingGame = settings.store.useWhitelist
-        ? isWhitelistedGameRunning(games)
-        : games.length > 0;
+    const hasBlacklistedGame = settings.store.useBlacklist
+        && isGameInList(games, settings.store.blacklistedGames as string[]);
+    const hasMatchingGame = !hasBlacklistedGame && (settings.store.useWhitelist
+        ? isGameInList(games, settings.store.whitelistedGames as string[])
+        : games.length > 0);
 
     if (hasMatchingGame) {
         if (status !== settings.store.statusToSet && status !== "invisible") {
@@ -72,7 +73,11 @@ function handleUserSettingsChange() {
     }
 }
 
-function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) => void; }) {
+function GameListComponent({ setValue, listKey, title }: {
+    setValue: (value: string[]) => void;
+    listKey: "whitelistedGames" | "blacklistedGames";
+    title: string;
+}) {
     const [games, setGames] = useState<Game[]>(() => RunningGameStore.getGamesSeen());
     const [search, setSearch] = useState("");
 
@@ -84,7 +89,8 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
         return () => RunningGameStore.removeChangeListener(updateGames);
     }, []);
 
-    const { whitelistedGames: selectedGames } = settings.use(["whitelistedGames"]);
+    const { whitelistedGames, blacklistedGames } = settings.use(["whitelistedGames", "blacklistedGames"]);
+    const selectedGames = listKey === "whitelistedGames" ? whitelistedGames : blacklistedGames;
 
     function toggleGame(game: Game, checked: boolean) {
         const gameKey = getGameKey(game);
@@ -113,7 +119,7 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
     return (
         <Flex flexDirection="column" className={Margins.top8} gap="12px">
             <Flex flexDirection="column" gap="4px">
-                <Heading tag="h4">Choose games</Heading>
+                <Heading tag="h4">{title}</Heading>
                 <Paragraph>
                     This list comes from Discord's detected games in User Settings &gt; Registered Games.
                 </Paragraph>
@@ -242,15 +248,28 @@ const settings = definePluginSettings({
     whitelistedGames: {
         type: OptionType.COMPONENT,
         default: [] as string[],
-        component: props => <WhitelistedGamesComponent setValue={props.setValue} />,
+        component: props => <GameListComponent setValue={props.setValue} listKey="whitelistedGames" title="Choose allowed games" />,
         onChange: recheckRunningGames,
         hidden: () => !settings.store.useWhitelist
+    },
+    useBlacklist: {
+        type: OptionType.BOOLEAN,
+        description: "Never change your status when a blacklisted game is running",
+        default: false,
+        onChange: recheckRunningGames
+    },
+    blacklistedGames: {
+        type: OptionType.COMPONENT,
+        default: [] as string[],
+        component: props => <GameListComponent setValue={props.setValue} listKey="blacklistedGames" title="Choose blocked games" />,
+        onChange: recheckRunningGames,
+        hidden: () => !settings.store.useBlacklist
     }
 });
 
 export default definePlugin({
     name: "AutoDNDWhilePlaying",
-    description: "Automatically updates your online status when launching games, optionally only for selected games",
+    description: "Automatically updates your online status when launching games, with optional game whitelist and blacklist",
     tags: ["Activity", "Utility"],
     authors: [Devs.thororen],
     settings,
