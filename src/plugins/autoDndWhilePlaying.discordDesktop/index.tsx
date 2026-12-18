@@ -181,32 +181,13 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
                                 style={{
                                     display: "flex",
                                     alignItems: "center",
-                                    gap: "12px",
+                                    gap: "8px",
                                     minHeight: "48px",
                                     padding: "0 12px",
                                     cursor: "pointer",
                                     borderBottom: index === filteredGames.length - 1 ? "none" : "1px solid var(--background-modifier-accent)"
                                 }}
                             >
-                                <span
-                                    aria-hidden="true"
-                                    style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        width: "32px",
-                                        height: "32px",
-                                        flexShrink: 0,
-                                        borderRadius: "8px",
-                                        color: "var(--interactive-icon-default)",
-                                        background: "var(--background-tertiary)"
-                                    }}
-                                >
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                                        <path d="M7 8h10a4 4 0 0 1 3.8 2.8l1 3.5a2.5 2.5 0 0 1-4.2 2.5l-2.1-2H8.5l-2.1 2a2.5 2.5 0 0 1-4.2-2.5l1-3.5A4 4 0 0 1 7 8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                                        <path d="M7 10.5v3M5.5 12h3M16.5 11.5h.01M18.5 13.5h.01" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                                    </svg>
-                                </span>
                                 <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                     {game.name}
                                 </span>
