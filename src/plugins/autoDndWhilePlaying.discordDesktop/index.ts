@@ -8,11 +8,121 @@ import { definePluginSettings } from "@api/Settings";
 import { getUserSettingLazy } from "@api/UserSettings";
 import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
-import { UserSettingsProtoStore } from "@webpack/common";
+import { RunningGameStore, UserSettingsProtoStore, useEffect, useState } from "@webpack/common";
 
-let savedStatus: string | null;
+interface Game {
+    id?: string;
+    name: string;
+    exePath: string;
+}
 
 const StatusSettings = getUserSettingLazy<string>("status", "status")!;
+
+let savedStatus: string | null = null;
+let lastStatus: string | null = null;
+
+function getGameKey(game: Game) {
+    return game.id ?? game.exePath;
+}
+
+function isWhitelistedGameRunning(games: Game[]) {
+    const whitelistedGames = settings.store.whitelistedGames as string[];
+    return games.some(game =>
+        whitelistedGames.includes(game.id ?? "") || whitelistedGames.includes(game.exePath)
+    );
+}
+
+async function setStatus(status: string) {
+    lastStatus = status;
+    await StatusSettings.updateSetting(status);
+}
+
+async function handleRunningGamesChange(games: Game[]) {
+    const status = StatusSettings.getSetting();
+    const hasMatchingGame = settings.store.useWhitelist
+        ? isWhitelistedGameRunning(games)
+        : games.length > 0;
+
+    if (hasMatchingGame) {
+        if (status !== settings.store.statusToSet && status !== "invisible") {
+            savedStatus = status;
+            await setStatus(settings.store.statusToSet);
+        }
+    } else if (savedStatus) {
+        const toRestore = savedStatus;
+        savedStatus = null;
+
+        if (status !== toRestore) {
+            await setStatus(toRestore);
+        }
+    }
+}
+
+function handleUserSettingsChange() {
+    const status = StatusSettings.getSetting();
+    if (status !== lastStatus) {
+        lastStatus = status;
+        savedStatus = null;
+    }
+}
+
+function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) => void; }) {
+    const [games, setGames] = useState<Game[]>(() => RunningGameStore.getGamesSeen());
+
+    useEffect(() => {
+        const updateGames = () => setGames(RunningGameStore.getGamesSeen());
+        RunningGameStore.addChangeListener(updateGames);
+        updateGames();
+
+        return () => RunningGameStore.removeChangeListener(updateGames);
+    }, []);
+
+    const selectedGames = settings.store.whitelistedGames as string[];
+
+    function toggleGame(game: Game, checked: boolean) {
+        const gameKey = getGameKey(game);
+        const nextGames = checked
+            ? [...selectedGames, gameKey]
+            : selectedGames.filter(key => key !== gameKey);
+
+        setValue(nextGames);
+        void handleRunningGamesChange(RunningGameStore.getRunningGames());
+    }
+
+    const sortedGames = [...games]
+        .filter(game => !game.hidden)
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+    return (
+        <section>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>Whitelisted games</div>
+            <div style={{ color: "var(--text-muted)", marginBottom: 8 }}>
+                Select the registered games that should trigger the status change.
+            </div>
+            {sortedGames.length === 0 ? (
+                <div style={{ color: "var(--text-muted)" }}>
+                    No registered games found. Add games in Discord's Registered Games settings first.
+                </div>
+            ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 240, overflowY: "auto" }}>
+                    {sortedGames.map(game => {
+                        const gameKey = getGameKey(game);
+                        return (
+                            <label key={gameKey} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                                <input
+                                    type="checkbox"
+                                    checked={selectedGames.includes(gameKey)}
+                                    onChange={event => toggleGame(game, event.currentTarget.checked)}
+                                />
+                                <span>{game.name}</span>
+                            </label>
+                        );
+                    })}
+                </div>
+            )}
+        </section>
+    );
+}
 
 const settings = definePluginSettings({
     statusToSet: {
@@ -37,56 +147,37 @@ const settings = definePluginSettings({
                 value: "invisible",
             }
         ]
+    },
+    useWhitelist: {
+        type: OptionType.BOOLEAN,
+        description: "Only change your status when a selected game is running",
+        default: false
+    },
+    whitelistedGames: {
+        type: OptionType.COMPONENT,
+        default: [] as string[],
+        component: props => <WhitelistedGamesComponent setValue={props.setValue} />,
+        hidden: () => !settings.store.useWhitelist
     }
 });
 
-let lastStatus: string | null = null;
-
-function handleUserSettingsChange() {
-    const status = StatusSettings.getSetting();
-    if (status !== lastStatus) {
-        lastStatus = status;
-
-        savedStatus = null;
-    }
-}
-
-async function setStatus(status: string) {
-    lastStatus = status;
-    await StatusSettings.updateSetting(status);
-}
-
-
 export default definePlugin({
     name: "AutoDNDWhilePlaying",
-    description: "Automatically updates your online status (online, idle, dnd) when launching games",
+    description: "Automatically updates your online status when launching games, optionally only for selected games",
     tags: ["Activity", "Utility"],
     authors: [Devs.thororen],
     settings,
 
     flux: {
-        async RUNNING_GAMES_CHANGE({ games }) {
-            const status = StatusSettings.getSetting();
-
-            if (games.length > 0) {
-                if (status !== settings.store.statusToSet && status !== "invisible") {
-                    savedStatus = status;
-                    await setStatus(settings.store.statusToSet);
-                }
-            } else if (savedStatus) {
-                const toRestore = savedStatus;
-                savedStatus = null;
-
-                if (status !== toRestore) {
-                    await setStatus(toRestore);
-                }
-            }
+        RUNNING_GAMES_CHANGE({ games }) {
+            return handleRunningGamesChange(games);
         }
     },
 
     start() {
         lastStatus = StatusSettings.getSetting();
         UserSettingsProtoStore.addChangeListener(handleUserSettingsChange);
+        void handleRunningGamesChange(RunningGameStore.getRunningGames());
     },
 
     stop() {
