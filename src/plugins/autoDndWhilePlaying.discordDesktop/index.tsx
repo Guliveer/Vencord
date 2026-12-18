@@ -115,9 +115,7 @@ function WhitelistedGamesComponent({ setValue }: { setValue: (value: string[]) =
             <Flex flexDirection="column" gap="4px">
                 <Heading tag="h4">Choose games</Heading>
                 <Paragraph>
-                    This list comes from Discord's detected games in User Settings → Registered Games.
-                    AutoDND does not scan your computer or add games here. To make a game appear,
-                    add it in Discord's Registered Games settings or let Discord detect it first.
+                    This list comes from Discord's detected games in User Settings > Registered Games.
                 </Paragraph>
             </Flex>
 
