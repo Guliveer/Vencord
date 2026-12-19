@@ -173,6 +173,8 @@ function GameListComponent({ setValue, listKey, title }: {
                         flexDirection: "column",
                         maxHeight: "280px",
                         overflowY: "auto",
+                        scrollbarWidth: "thin",
+                        scrollbarColor: "var(--scrollbar-thin-thumb) var(--scrollbar-thin-track)",
                         borderRadius: "8px",
                         background: "var(--background-secondary)"
                     }}
@@ -185,22 +187,23 @@ function GameListComponent({ setValue, listKey, title }: {
                             <label
                                 key={gameKey}
                                 style={{
-                                    display: "flex",
+                                    display: "grid",
+                                    gridTemplateColumns: "24px minmax(0, 1fr)",
                                     alignItems: "center",
-                                    gap: "8px",
+                                    columnGap: "8px",
                                     minHeight: "48px",
                                     padding: "0 12px",
                                     cursor: "pointer",
                                     borderBottom: index === filteredGames.length - 1 ? "none" : "1px solid var(--background-modifier-accent)"
                                 }}
                             >
-                                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                    {game.name}
-                                </span>
                                 <Checkbox
                                     value={checked}
                                     onChange={(_, value: boolean) => toggleGame(game, value)}
                                 />
+                                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                    {game.name}
+                                </span>
                             </label>
                         );
                     })}
@@ -271,7 +274,7 @@ export default definePlugin({
     name: "AutoDNDWhilePlaying",
     description: "Automatically updates your online status when launching games, with optional game whitelist and blacklist",
     tags: ["Activity", "Utility"],
-    authors: [Devs.thororen],
+    authors: [Devs.thororen, Devs.Guliveer],
     settings,
 
     flux: {
