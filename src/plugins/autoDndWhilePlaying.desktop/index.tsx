@@ -6,11 +6,11 @@
 
 import "./style.css";
 
-import { NavContextMenuPatchCallback } from "@api/ContextMenu";
 import { isPluginEnabled } from "@api/PluginManager";
 import { definePluginSettings } from "@api/Settings";
 import { Button } from "@components/Button";
 import { ExpandableSection } from "@components/ExpandableCard";
+import ErrorBoundary from "@components/ErrorBoundary";
 import { Flex } from "@components/Flex";
 import { Paragraph } from "@components/Paragraph";
 import { Devs } from "@utils/constants";
@@ -19,7 +19,7 @@ import { Logger } from "@utils/Logger";
 import { Queue } from "@utils/Queue";
 import definePlugin, { OptionType } from "@utils/types";
 import type { RunningGame, StatusSettings, UserStatus } from "@vencord/discord-types";
-import { Checkbox, Menu, RunningGameStore, TextInput, useEffect, UserSettingsActionCreators, UserSettingsProtoStore, useState, useStateFromStores } from "@webpack/common";
+import { Checkbox, RunningGameStore, TextInput, Tooltip, useEffect, UserSettingsActionCreators, UserSettingsProtoStore, useState, useStateFromStores } from "@webpack/common";
 
 const cl = classNameFactory("vc-autoDnd-");
 const logger = new Logger("AutoDNDWhilePlaying");
@@ -258,31 +258,72 @@ function GameList() {
     );
 }
 
-interface RegisteredGameMenuProps {
-    rawGame: Pick<RunningGame, "id" | "exePath" | "name">;
+interface RegisteredGameProps {
+    id?: string;
+    exePath: string;
+    name: string;
 }
 
-const registeredGameOverflowContextMenuPatch: NavContextMenuPatchCallback = (children, { rawGame }: RegisteredGameMenuProps) => {
-    const key = getGameKey(rawGame);
-    const enabled = settings.store.gameRules[key]?.enabled ?? settings.store.defaultEnabled;
+function GameToggleIcon({ game }: { game: RegisteredGameProps; }) {
+    const { gameRules, defaultEnabled } = settings.use(["gameRules", "defaultEnabled"]);
+    const key = getGameKey(game);
+    const rule = gameRules[key] ?? Object.values(gameRules).find(entry => entry.name === game.name);
+    const enabled = rule?.enabled ?? defaultEnabled;
 
-    children.push(
-        <Menu.MenuCheckboxItem
-            id="auto-dnd-toggle-game"
-            label="Use Auto DND for this game"
-            checked={enabled}
-            action={() => {
-                settings.store.gameRules = {
-                    ...settings.store.gameRules,
-                    [key]: {
-                        name: rawGame.name || rawGame.exePath,
-                        enabled: !enabled
-                    }
-                };
-            }}
-        />
+    function toggleGame(event: React.MouseEvent<HTMLButtonElement>) {
+        event.stopPropagation();
+        event.preventDefault();
+
+        settings.store.gameRules = {
+            ...settings.store.gameRules,
+            [key]: {
+                name: game.name || game.exePath,
+                enabled: !enabled
+            }
+        };
+    }
+
+    return (
+        <Tooltip text={enabled ? "Disable Auto DND for this game" : "Enable Auto DND for this game"}>
+            {tooltipProps => (
+                <button
+                    {...tooltipProps}
+                    type="button"
+                    aria-label={enabled ? "Disable Auto DND for this game" : "Enable Auto DND for this game"}
+                    aria-pressed={enabled}
+                    onClick={toggleGame}
+                    style={{
+                        all: "unset",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        marginLeft: 12
+                    }}
+                >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle
+                            cx="12"
+                            cy="12"
+                            r="9"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                        />
+                        {enabled && <circle cx="12" cy="12" r="3" fill="currentColor" />}
+                    </svg>
+                </button>
+            )}
+        </Tooltip>
     );
-};
+}
+
+function RegisteredGameToggleButton(props: RegisteredGameProps) {
+    return (
+        <ErrorBoundary noop>
+            <GameToggleIcon game={props} />
+        </ErrorBoundary>
+    );
+}
 
 const settings = definePluginSettings({
     statusToSet: {
@@ -333,9 +374,17 @@ export default definePlugin({
     authors: [Devs.thororen, Devs.Guliveer],
     settings,
 
-    contextMenus: {
-        "registered-game-overflow-menu": registeredGameOverflowContextMenuPatch
-    },
+    patches: [
+        {
+            find: ".Messages.SETTINGS_GAMES_TOGGLE_OVERLAY",
+            replacement: {
+                match: /\\(\\)\\.removeGame.+?null(?<=(\\i)\\?\\i=\\i\\.\\i\\.Messages\\.SETTINGS_GAMES_NOW_PLAYING_STATE.+?=(\\i)\\.overlay.+?)/,
+                replace: (match, nowPlaying, props) => `${match},$self.RegisteredGameToggleButton(${props})`
+            }
+        }
+    ],
+
+    RegisteredGameToggleButton,
 
     flux: {
         RUNNING_GAMES_CHANGE({ games }) {
