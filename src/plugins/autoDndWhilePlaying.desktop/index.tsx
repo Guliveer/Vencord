@@ -378,7 +378,7 @@ export default definePlugin({
         {
             find: ".Messages.SETTINGS_GAMES_TOGGLE_OVERLAY",
             replacement: {
-                match: /\\(\\)\\.removeGame.+?null(?<=(\\i)\\?\\i=\\i\\.\\i\\.Messages\\.SETTINGS_GAMES_NOW_PLAYING_STATE.+?=(\\i)\\.overlay.+?)/,
+                match: /\(\)\.removeGame.+?null(?<=(\i)\?\i=\i\.\i\.Messages\.SETTINGS_GAMES_NOW_PLAYING_STATE.+?=(\i)\.overlay.+?)/,
                 replace: (match, nowPlaying, props) => `${match},$self.RegisteredGameToggleButton(${props})`
             }
         }
