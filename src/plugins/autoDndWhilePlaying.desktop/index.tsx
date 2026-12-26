@@ -18,7 +18,7 @@ import { Logger } from "@utils/Logger";
 import { Queue } from "@utils/Queue";
 import definePlugin, { OptionType } from "@utils/types";
 import type { RunningGame, StatusSettings, UserStatus } from "@vencord/discord-types";
-import { Checkbox, RunningGameStore, TextInput, UserSettingsActionCreators, UserSettingsProtoStore, useEffect, useState, useStateFromStores } from "@webpack/common";
+import { Checkbox, RunningGameStore, TextInput, useEffect, UserSettingsActionCreators, UserSettingsProtoStore, useState, useStateFromStores } from "@webpack/common";
 
 const cl = classNameFactory("vc-autoDnd-");
 const logger = new Logger("AutoDNDWhilePlaying");
