@@ -6,6 +6,7 @@
 
 import "./style.css";
 
+import { NavContextMenuPatchCallback } from "@api/ContextMenu";
 import { isPluginEnabled } from "@api/PluginManager";
 import { definePluginSettings } from "@api/Settings";
 import { Button } from "@components/Button";
@@ -18,7 +19,7 @@ import { Logger } from "@utils/Logger";
 import { Queue } from "@utils/Queue";
 import definePlugin, { OptionType } from "@utils/types";
 import type { RunningGame, StatusSettings, UserStatus } from "@vencord/discord-types";
-import { Checkbox, RunningGameStore, TextInput, useEffect, UserSettingsActionCreators, UserSettingsProtoStore, useState, useStateFromStores } from "@webpack/common";
+import { Checkbox, Menu, RunningGameStore, TextInput, useEffect, UserSettingsActionCreators, UserSettingsProtoStore, useState, useStateFromStores } from "@webpack/common";
 
 const cl = classNameFactory("vc-autoDnd-");
 const logger = new Logger("AutoDNDWhilePlaying");
@@ -104,7 +105,7 @@ function setGameStatus(target: UserStatus | null) {
     statusQueue.push(() => applyStatus(target));
 }
 
-function getGameKey(game: RunningGame) {
+function getGameKey(game: Pick<RunningGame, "id" | "exePath" | "name">) {
     return game.id ?? `${game.exePath}:${game.name}`;
 }
 
@@ -257,6 +258,32 @@ function GameList() {
     );
 }
 
+interface RegisteredGameMenuProps {
+    rawGame: Pick<RunningGame, "id" | "exePath" | "name">;
+}
+
+const registeredGameOverflowContextMenuPatch: NavContextMenuPatchCallback = (children, { rawGame }: RegisteredGameMenuProps) => {
+    const key = getGameKey(rawGame);
+    const enabled = settings.store.gameRules[key]?.enabled ?? settings.store.defaultEnabled;
+
+    children.push(
+        <Menu.MenuCheckboxItem
+            id="auto-dnd-toggle-game"
+            label="Use Auto DND for this game"
+            checked={enabled}
+            action={() => {
+                settings.store.gameRules = {
+                    ...settings.store.gameRules,
+                    [key]: {
+                        name: rawGame.name || rawGame.exePath,
+                        enabled: !enabled
+                    }
+                };
+            }}
+        />
+    );
+};
+
 const settings = definePluginSettings({
     statusToSet: {
         type: OptionType.SELECT,
@@ -305,6 +332,10 @@ export default definePlugin({
     tags: ["Activity", "Utility"],
     authors: [Devs.thororen, Devs.Guliveer],
     settings,
+
+    contextMenus: {
+        "registered-game-overflow-menu": registeredGameOverflowContextMenuPatch
+    },
 
     flux: {
         RUNNING_GAMES_CHANGE({ games }) {
