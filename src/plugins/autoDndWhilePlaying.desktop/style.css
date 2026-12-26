@@ -1,15 +1,16 @@
 .vc-autoDnd-games {
+    overflow: hidden;
     border-radius: 8px;
     background: var(--background-base-lower);
 }
 
 .vc-autoDnd-game {
-    display: grid;
-    grid-template-columns: min(45%, 160px) minmax(0, 1fr);
+    display: flex;
     align-items: center;
-    column-gap: 8px;
-    padding: 6px 8px;
+    gap: 12px;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border-subtle);
+    cursor: pointer;
 }
 
 .vc-autoDnd-game:last-child {
@@ -17,6 +18,8 @@
 }
 
 .vc-autoDnd-game-name {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
