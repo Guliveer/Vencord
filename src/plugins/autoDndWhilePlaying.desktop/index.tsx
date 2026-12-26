@@ -29,7 +29,6 @@ let statusOverride: { original: StatusSettings; applied: StatusSettings; } | nul
 
 type GameRule = { name: string; enabled: boolean; };
 type GameRules = Record<string, GameRule>;
-type LegacyGameRule = { name: string; rule: "set" | "block"; };
 
 function sameStatus(a: StatusSettings, b: StatusSettings) {
     return a?.status?.value === b?.status?.value
@@ -114,28 +113,6 @@ function getGameEnabled(game: RunningGame, rules: GameRules) {
     return rule?.enabled ?? settings.store.defaultEnabled;
 }
 
-function migrateLegacyGameRules() {
-    const storedRules = settings.store.gameRules as unknown as Record<string, GameRule | LegacyGameRule>;
-    const entries = Object.entries(storedRules);
-    const legacyEntries = entries.filter(([, entry]) => "rule" in entry);
-
-    if (!legacyEntries.length) {
-        return;
-    }
-
-    // Before per-game toggles, an explicit "Set status" rule implicitly disabled all other games.
-    settings.store.defaultEnabled = !legacyEntries.some(([, entry]) => "rule" in entry && entry.rule === "set");
-
-    const migratedRules: GameRules = {};
-    for (const [key, entry] of entries) {
-        migratedRules[key] = "enabled" in entry
-            ? entry
-            : { name: entry.name, enabled: entry.rule === "set" };
-    }
-
-    settings.store.gameRules = migratedRules;
-}
-
 function syncRegisteredGames() {
     if (!RunningGameStore.isGamesSeenLoaded()) {
         return;
@@ -216,7 +193,6 @@ function GameList() {
     const [search, setSearch] = useState("");
 
     useEffect(() => {
-        migrateLegacyGameRules();
         syncRegisteredGames();
     }, [games]);
 
@@ -338,7 +314,6 @@ export default definePlugin({
     },
 
     start() {
-        migrateLegacyGameRules();
         RunningGameStore.addChangeListener(syncRegisteredGames);
         syncRegisteredGames();
         UserSettingsProtoStore.addChangeListener(handleUserSettingsChange);
